@@ -7,7 +7,9 @@ updates:
   # so the poetry lockfile is updated with GH actions instead.
 
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/*"
     schedule:
       interval: "quarterly"
     open-pull-requests-limit: 2
