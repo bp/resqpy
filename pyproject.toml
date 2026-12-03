@@ -16,7 +16,6 @@ license = "MIT"
 keywords = ["RESQML"]
 classifiers = [
     "Operating System :: OS Independent",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -27,7 +26,7 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Information Analysis"
 ]
 dynamic = ["version"]
-requires-python = ">= 3.10, <3.15"
+requires-python = ">= 3.11, <3.15"
 # Dependencies: aim to follow NEP29 deprecation policy:
 #   - Support all minor versions of Python released in the prior 42 months
 #   - Support all minor versions of NumPy/Pandas released in the prior 24 months
@@ -71,8 +70,8 @@ yapf = "*"
 mypy = "^2.1"
 types-lxml = ">=2026.2.16"
 h5py-stubs = ">=0.1.2"
-pandas-stubs = {version = ">=3.0.3", python = ">=3.11"}
-scipy-stubs = {version = ">=1.17.1", python = ">=3.11"}
+pandas-stubs = ">=3.0.3"
+scipy-stubs = ">=1.17.1"
 
 [tool.poetry.group.docs.dependencies]
 # Keep consistent with docs/requirements-extras.txt
@@ -143,8 +142,6 @@ convention = "google"
 "resqpy/version.py" = ["D"]
 
 [[tool.mypy.overrides]]
-# Note: pandas and scipy stubs are not available on python 3.10,
-# so mypy should be run on 3.11+ to make full use of 3rd party stubs.
 module = [
     "pandas",
     "numpy",
