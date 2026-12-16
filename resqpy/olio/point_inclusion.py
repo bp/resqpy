@@ -9,6 +9,7 @@ import math as maths
 import numpy as np
 
 import resqpy.olio.simple_lines as sl
+from resqpy.olio.numba_compat import njit
 
 
 def pip_cn(p, poly):
@@ -94,7 +95,10 @@ def pip_array_cn(p_a, poly):
        numpy boolean vector: True where corresponding point in p_a is within the polygon
 
     note:
-       if the polygon is represented by a closed resqpy Polyline, pass Polyline.coordinates as poly
+       if the polygon is represented by a closed resqpy Polyline, pass Polyline.coordinates as poly;
+       for large problems with float64 points and polygon arrays, a numba implementation is used which
+       only tests each point against edges spanning its y value; it applies exactly the same crossing
+       test as the numpy implementation, so the results are identical
     """
 
     # p_array should be a numpy array of 2 or more axes; the final axis has extent at least 2, being x, y, ...
@@ -104,6 +108,36 @@ def pip_array_cn(p_a, poly):
     if elements == 0:
         return np.zeros((0,), dtype = bool)
     p = p_a.reshape((elements, -1))
+
+    # the numba path is restricted to float64 arrays so that arithmetic precision matches the numpy path exactly
+    if (elements * len(poly) >= _PIP_ARRAY_CN_NUMBA_THRESHOLD and p.dtype == np.float64 and
+            isinstance(poly, np.ndarray) and poly.dtype == np.float64 and poly.ndim == 2 and poly.shape[1] >= 2):
+        inside = _pip_array_cn_banded(np.ascontiguousarray(p[:, :2]), np.ascontiguousarray(poly[:, :2]))
+    else:
+        inside = _pip_array_cn_numpy(p, poly)
+
+    return inside.reshape(list(p_a.shape)[:-1])
+
+
+# minimum number of point-edge pairs for which the numba implementation of pip_array_cn() is used
+_PIP_ARRAY_CN_NUMBA_THRESHOLD = 10_000_000
+
+# limit on number of y bands, and on total band-edge entries as a multiple of the number of edges
+_PIP_MAX_BANDS = 1024
+_PIP_MAX_BAND_ENTRIES_FACTOR = 16
+
+
+def _pip_array_cn_numpy(p, poly):
+    """Return bool vector of 2D points inclusion using crossing number algorithm vectorised over points.
+
+    arguments:
+       p (numpy float array of shape (N, >=2)): xy points to test for inclusion in polygon
+       poly (2D numpy array, tuple or list of tuples or lists of at least 2 floats): the polygon vertices
+
+    returns:
+       numpy bool array of shape (N,)
+    """
+    elements = len(p)
     crossings = np.zeros((elements,), dtype = int)
 
     np_err_dict = np.geterr()
@@ -124,7 +158,122 @@ def pip_array_cn(p_a, poly):
     if 'invalid' in np_err_dict:
         np.seterr(invalid = np_err_dict['invalid'])
 
-    return np.array(np.bitwise_and(crossings, 1), dtype = bool).reshape(list(p_a.shape)[:-1])
+    return np.array(np.bitwise_and(crossings, 1), dtype = bool)
+
+
+@njit
+def _pip_band(y, y_lo, inv_h, n_bands):  # pragma: no cover
+    b = int((y - y_lo) * inv_h)
+    if b < 0:
+        return 0
+    if b >= n_bands:
+        return n_bands - 1
+    return b
+
+
+@njit
+def _pip_array_cn_banded(p, poly):  # pragma: no cover
+    """Crossing number point inclusion, with polygon edges bucketed into y bands.
+
+    arguments:
+       p (numpy float64 array of shape (N, 2)): xy points to test for inclusion in polygon
+       poly (numpy float64 array of shape (M, 2)): xy polygon vertices; edge e joins vertex e - 1 to vertex e
+
+    returns:
+       numpy bool array of shape (N,)
+
+    notes:
+       an edge can only be crossed by the ray from a point if the edge's y range satisfies ymin <= y < ymax,
+       and an edge's x range must extend beyond the point's x; edges are bucketed into y bands so that each
+       point is only tested against edges whose y range overlaps its band; horizontal edges and edges with
+       any NaN coordinate can never satisfy the crossing test and are omitted; the crossing test itself is
+       the same, in the same arithmetic order, as in _pip_array_cn_numpy()
+    """
+    n_p = p.shape[0]
+    n_e = poly.shape[0]
+    inside = np.zeros(n_p, dtype = np.bool_)
+
+    # usable edges, with their y ranges, and overall bounds
+    usable = np.empty(n_e, dtype = np.int64)
+    e_y_min = np.empty(n_e, dtype = np.float64)
+    e_y_max = np.empty(n_e, dtype = np.float64)
+    n_usable = 0
+    y_lo = np.inf
+    y_hi = -np.inf
+    x_hi = -np.inf
+    for e in range(n_e):
+        prev = e - 1 if e > 0 else n_e - 1
+        x1 = poly[prev, 0]
+        y1 = poly[prev, 1]
+        x2 = poly[e, 0]
+        y2 = poly[e, 1]
+        if np.isnan(x1) or np.isnan(y1) or np.isnan(x2) or np.isnan(y2):
+            continue
+        ya = min(y1, y2)
+        yb = max(y1, y2)
+        if not ya < yb:
+            continue
+        usable[n_usable] = e
+        e_y_min[n_usable] = ya
+        e_y_max[n_usable] = yb
+        n_usable += 1
+        y_lo = min(y_lo, ya)
+        y_hi = max(y_hi, yb)
+        x_hi = max(x_hi, max(x1, x2))
+    if n_usable == 0:
+        return inside
+
+    # choose number of bands, reducing it if long edges would make the band lists too large
+    n_bands = min(n_usable, _PIP_MAX_BANDS)
+    max_entries = _PIP_MAX_BAND_ENTRIES_FACTOR * n_usable
+    while True:
+        inv_h = float(n_bands) / (y_hi - y_lo)
+        total = 0
+        for k in range(n_usable):
+            total += _pip_band(e_y_max[k], y_lo, inv_h, n_bands) - _pip_band(e_y_min[k], y_lo, inv_h, n_bands) + 1
+        if total <= max_entries or n_bands == 1:
+            break
+        n_bands = max(1, n_bands // 2)
+
+    # compressed band to edge lists; band of y is monotonic in y so an edge spans bands band(ymin) to band(ymax)
+    band_start = np.zeros(n_bands + 1, dtype = np.int64)
+    for k in range(n_usable):
+        for b in range(_pip_band(e_y_min[k], y_lo, inv_h, n_bands),
+                       _pip_band(e_y_max[k], y_lo, inv_h, n_bands) + 1):
+            band_start[b + 1] += 1
+    for b in range(n_bands):
+        band_start[b + 1] += band_start[b]
+    band_edges = np.empty(band_start[n_bands], dtype = np.int64)
+    fill = band_start[:-1].copy()
+    for k in range(n_usable):
+        for b in range(_pip_band(e_y_min[k], y_lo, inv_h, n_bands),
+                       _pip_band(e_y_max[k], y_lo, inv_h, n_bands) + 1):
+            band_edges[fill[b]] = usable[k]
+            fill[b] += 1
+
+    for i in range(n_p):
+        x = p[i, 0]
+        y = p[i, 1]
+        # these comparisons are False for NaN, which can never be inside
+        if not (y >= y_lo and y < y_hi and x < x_hi):
+            continue
+        b = _pip_band(y, y_lo, inv_h, n_bands)
+        crossings = 0
+        for k in range(band_start[b], band_start[b + 1]):
+            e = band_edges[k]
+            prev = e - 1 if e > 0 else n_e - 1
+            x1 = poly[prev, 0]
+            y1 = poly[prev, 1]
+            x2 = poly[e, 0]
+            y2 = poly[e, 1]
+            if not (x1 > x or x2 > x):
+                continue
+            if (y1 <= y and y2 > y) or (y1 > y and y2 <= y):
+                if (x1 > x and x2 > x) or (x < (x1 + (x2 - x1) * (y - y1) / (y2 - y1))):
+                    crossings += 1
+        inside[i] = (crossings & 1) == 1
+
+    return inside
 
 
 def points_in_polygon(x, y, polygon_file, poly_unit_multiplier = None):
