@@ -138,8 +138,8 @@ def test_banded_pip_matches_numpy_awkward_polygons():
     closed_square = np.array([(0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)])  # repeated first vertex
     # zig-zag with every edge spanning the full y range, forcing reduction in the number of bands
     zig_x = np.linspace(0.0, 10.0, 400)
-    zig_zag = np.concatenate((np.stack((zig_x, np.where(np.arange(400) % 2, 5.0, -5.0)), axis = -1),
-                              np.array([(10.0, -6.0), (0.0, -6.0)])),
+    zig_zag = np.concatenate((np.stack(
+        (zig_x, np.where(np.arange(400) % 2, 5.0, -5.0)), axis = -1), np.array([(10.0, -6.0), (0.0, -6.0)])),
                              axis = 0)
     for poly in (fig_8, closed_square, zig_zag):
         _assert_banded_matches_numpy(_awkward_points(rng, poly, 5000), poly)
@@ -179,7 +179,7 @@ def test_pip_array_cn_uses_banded_path_with_same_results(monkeypatch):
     assert calls
     # non float64 inputs always use the numpy path
     calls.clear()
-    assert np.array_equal(pip.pip_array_cn(p.astype(np.float32), poly), pip._pip_array_cn_numpy(
-        p.astype(np.float32).reshape((-1, 3)), poly).reshape((50, 60)))
+    assert np.array_equal(pip.pip_array_cn(p.astype(np.float32), poly),
+                          pip._pip_array_cn_numpy(p.astype(np.float32).reshape((-1, 3)), poly).reshape((50, 60)))
     assert np.array_equal(pip.pip_array_cn(p, [tuple(v) for v in poly]), expected)
     assert not calls

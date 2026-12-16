@@ -238,16 +238,14 @@ def _pip_array_cn_banded(p, poly):  # pragma: no cover
     # compressed band to edge lists; band of y is monotonic in y so an edge spans bands band(ymin) to band(ymax)
     band_start = np.zeros(n_bands + 1, dtype = np.int64)
     for k in range(n_usable):
-        for b in range(_pip_band(e_y_min[k], y_lo, inv_h, n_bands),
-                       _pip_band(e_y_max[k], y_lo, inv_h, n_bands) + 1):
+        for b in range(_pip_band(e_y_min[k], y_lo, inv_h, n_bands), _pip_band(e_y_max[k], y_lo, inv_h, n_bands) + 1):
             band_start[b + 1] += 1
     for b in range(n_bands):
         band_start[b + 1] += band_start[b]
     band_edges = np.empty(band_start[n_bands], dtype = np.int64)
     fill = band_start[:-1].copy()
     for k in range(n_usable):
-        for b in range(_pip_band(e_y_min[k], y_lo, inv_h, n_bands),
-                       _pip_band(e_y_max[k], y_lo, inv_h, n_bands) + 1):
+        for b in range(_pip_band(e_y_min[k], y_lo, inv_h, n_bands), _pip_band(e_y_max[k], y_lo, inv_h, n_bands) + 1):
             band_edges[fill[b]] = usable[k]
             fill[b] += 1
 
