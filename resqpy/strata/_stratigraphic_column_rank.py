@@ -220,7 +220,7 @@ class StratigraphicColumnRank(BaseResqpy):
         oc_node.text = 'age'
 
         i_node = rqet.SubElement(scri, ns['resqml2'] + 'Index')
-        i_node.set(ns['xsi'] + 'type', ns['xsi'] + 'nonNegativeInteger')
+        i_node.set(ns['xsi'] + 'type', ns['xsd'] + 'nonNegativeInteger')
         i_node.text = str(self.index)
 
         for i, unit in self.units:
@@ -230,7 +230,7 @@ class StratigraphicColumnRank(BaseResqpy):
             su_node.text = ''
 
             si_node = rqet.SubElement(su_node, ns['resqml2'] + 'Index')
-            si_node.set(ns['xsi'] + 'type', ns['xsi'] + 'nonNegativeInteger')
+            si_node.set(ns['xsi'] + 'type', ns['xsd'] + 'nonNegativeInteger')
             si_node.text = str(i)
 
             self.model.create_ref_node('Unit',

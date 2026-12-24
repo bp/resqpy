@@ -128,7 +128,7 @@ class BinaryContactInterpretation:
         cr_node.text = self.contact_relationship
 
         i_node = rqet.SubElement(bci, ns['resqml2'] + 'Index')
-        i_node.set(ns['xsi'] + 'type', ns['xsi'] + 'nonNegativeInteger')
+        i_node.set(ns['xsi'] + 'type', ns['xsd'] + 'nonNegativeInteger')
         i_node.text = str(self.index)
 
         if self.part_of_uuid is not None:

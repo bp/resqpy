@@ -9,6 +9,7 @@ import resqpy.grid as grr
 import resqpy.grid._extract_functions as ef
 import resqpy.model as rq
 import resqpy.olio.uuid as bu
+from resqpy.olio.xml_namespaces import curly_namespace as ns
 import resqpy.organize as rqo
 import resqpy.strata as strata
 # import resqpy.organize as rqo_new
@@ -83,7 +84,13 @@ def test_strata(tmp_path, caplog):
     scri.set_contacts_from_horizons(horizon_uuids = [hi.uuid for hi in hi_list[1:]],
                                     older_contact_mode = 'erosion',
                                     younger_contact_mode = 'baselap')
-    scri.create_xml()
+    rank_root = scri.create_xml()
+
+    # The rank, each unit and each contact have an Index typed in the XML Schema namespace.
+    indices = list(rank_root.iter(ns['resqml2'] + 'Index'))
+    assert len(indices) == 1 + len(scri.units) + len(scri.contacts)
+    for index in indices:
+        assert index.get(ns['xsi'] + 'type') == ns['xsd'] + 'nonNegativeInteger'
 
     # the all encompassing stratigraphic column (in case of multiple ranks)
 
