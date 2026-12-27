@@ -157,6 +157,41 @@ def test_is_clockwise(example_model_and_crs):
     assert not line.is_clockwise(trust_metadata = True)
 
 
+@pytest.mark.parametrize('axis_order', ['easting northing', 'northing easting'])
+@pytest.mark.parametrize('reverse', [False, True])
+@pytest.mark.parametrize('start', range(6))
+@pytest.mark.parametrize('concave', [False, True])
+def test_closed_polyline_orientation(example_model_and_crs, axis_order, reverse, start, concave):
+    model, _ = example_model_and_crs
+    crs = resqpy.crs.Crs(model, axis_order = axis_order)
+    crs.create_xml()
+    # clockwise if x is east and y is north; mean point is outside the concave shape
+    xy = np.array([(0.0, 0.0), (0.0, 10.0), (10.0, 10.0), (10.0, 9.0), (1.0, 9.0), (1.0, 0.0)])
+    if not concave:
+        xy[4] = (9.0, 0.0)
+        xy[5] = (5.0, -1.0)
+    coords = np.zeros((6, 3))
+    coords[:, :2] = np.roll(xy, start, axis = 0)
+    if reverse:
+        coords = np.flip(coords, axis = 0)
+
+    def new_line():
+        return resqpy.lines.Polyline(model, title = 'outline', set_crs = crs.uuid, is_closed = True, set_coord = coords)
+
+    expected = (axis_order == 'easting northing') is not reverse
+    assert new_line().is_clockwise() == expected
+    # the convexity test must not influence the result
+    line = new_line()
+    assert line.is_convex() != concave
+    assert line.is_clockwise() == expected
+    # normals must point out of the polygon
+    for line in (new_line(), line):
+        for segment in range(6):
+            midpoint, normal = line.segment_midpoint(segment), line.segment_normal(segment)
+            assert not line.point_is_inside_xy(midpoint + 0.01 * normal)
+            assert line.point_is_inside_xy(midpoint - 0.01 * normal)
+
+
 def test_is_convex(example_model_and_crs):
     # Set up a Polyline
     title = 'pentagon'
@@ -316,6 +351,9 @@ def test_area(example_model_and_crs):
     # create an octagonal polyline
     model, crs = example_model_and_crs
     line = __octagon(model, crs)
+    assert maths.isclose(line.area(), 14.0)
+    # z values should not affect the area in the xy plane
+    line.coordinates[:, 2] = np.arange(len(line.coordinates), dtype = float)
     assert maths.isclose(line.area(), 14.0)
 
 

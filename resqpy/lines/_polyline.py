@@ -323,8 +323,6 @@ class Polyline(rql_c._BasePolyline):
                     break
             if cw_bool is None:
                 result = False  # whole polyline lies in a straight line
-            if result:
-                extras['is_clockwise'] = str(cw_bool).lower()
         extras['is_convex'] = str(result).lower()
         self.append_extra_metadata(extras)
         return result
@@ -335,14 +333,11 @@ class Polyline(rql_c._BasePolyline):
         assert self.isclosed, 'Polyline.is_clockwise() called for open polyline (only applicable to closed polylines)'
         if trust_metadata and self.extra_metadata is not None and 'is_clockwise' in self.extra_metadata.keys():
             return str(self.extra_metadata['is_clockwise']).lower() == 'true'
-        centre = np.mean(self.coordinates, axis = 0)
-        cw = vu.clockwise(centre, self.coordinates[0], self.coordinates[1])
-        result = (cw > 0.0)
+        result = self._is_clockwise_xy()
         crs = rqc.Crs(self.model, uuid = self.crs_uuid)
         if crs.is_right_handed_xy():
             result = not result
-        if result is not None:
-            self.append_extra_metadata({'is_clockwise': str(result).lower()})
+        self.append_extra_metadata({'is_clockwise': str(result).lower()})
         return result
 
     def point_is_inside_xy(self, p, mode = 'crossing'):
@@ -400,9 +395,8 @@ class Polyline(rql_c._BasePolyline):
         normal_vector = np.zeros(3)
         normal_vector[0] = -segment_vector[1]
         normal_vector[1] = segment_vector[0]
-        cw = self.is_clockwise()
-        assert cw is not None, 'polyline is straight'
-        if not cw:
+        # note: outward depends on ordering of the xy values, regardless of the handedness of the crs
+        if not self._is_clockwise_xy():
             normal_vector = -normal_vector
         return normal_vector
 
@@ -796,10 +790,7 @@ class Polyline(rql_c._BasePolyline):
         """Returns the area in the xy plane of a closed convex polygon."""
         assert self.isclosed
         if self.is_convex():
-            centre = np.mean(self.coordinates, axis = 0)
-            a = 0.0
-            for node in range(len(self.coordinates)):
-                a += vu.area_of_triangle(centre, self.coordinates[node - 1], self.coordinates[node])
+            a = abs(self._signed_area_xy())
         else:  # use a regular 2D sampling of points to determine approx area
             xy_box = np.zeros((2, 2), dtype = float)
             xy_box[0] = np.min(self.coordinates[:, :2], axis = 0)
@@ -942,6 +933,18 @@ class Polyline(rql_c._BasePolyline):
         h5_reg = rwh5.H5Register(self.model)
         h5_reg.register_dataset(self.uuid, 'points_patch0', self.coordinates)
         h5_reg.write(file_name, mode = mode)
+
+    def _signed_area_xy(self):
+        """Returns area enclosed by closed polyline in xy plane; +ve if clockwise, taking y axis as anticlockwise from x."""
+
+        xy = self.coordinates[:, :2] - self.coordinates[0, :2]  # reduces rounding error when far from origin
+        next_xy = np.roll(xy, -1, axis = 0)
+        return 0.5 * float(np.sum(next_xy[:, 0] * xy[:, 1] - xy[:, 0] * next_xy[:, 1]))
+
+    def _is_clockwise_xy(self):
+        """Returns True if closed polyline is clockwise when y axis is anticlockwise from x, ie. ignoring the crs."""
+
+        return self._signed_area_xy() > 0.0
 
     def _successor(self, segment_index):
         """Returns segment_index + 1; or zero if segment_index is the last segment in a closed polyline."""
