@@ -310,7 +310,7 @@ def voronoi(p, t, b, aoi: rql.Polyline):
        t (numpy int array of shape (M, 3)): the Delaunay triangulation of p as returned by dt()
        b (numpy int array of shape (B,)): clockwise sorted list of indices into p of the boundary
           points of the triangulation t
-       aoi (lines.Polyline): area of interest; a closed clockwise polyline that must strictly contain
+       aoi (lines.Polyline): area of interest; a closed polyline that must strictly contain
           all p (no points exactly on or outside the polyline)
 
     returns:
@@ -568,7 +568,12 @@ def voronoi(p, t, b, aoi: rql.Polyline):
     assert b.ndim == 1 and b.shape[0] > 2
     assert len(aoi.coordinates) >= 3
     assert aoi.isclosed
-    assert aoi.is_clockwise()
+    if not aoi._is_clockwise_xy():  # xy values must be in clockwise order, regardless of the handedness of the crs
+        aoi = rql.Polyline(aoi.model,
+                           is_closed = True,
+                           set_coord = np.flip(aoi.coordinates, axis = 0),
+                           set_crs = aoi.crs_uuid,
+                           title = aoi.title)
 
     # create temporary polyline for hull of triangulation
     hull = rql.Polyline(aoi.model,

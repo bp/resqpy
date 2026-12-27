@@ -1,5 +1,6 @@
 import math as maths
 import numpy as np
+import pytest
 from numpy.testing import assert_array_almost_equal
 
 import resqpy.crs as rqc
@@ -40,6 +41,33 @@ def test_ccc():
     p3 = np.array((200.0, 1.0, 0.0))
     c = np.array(tri.ccc(p1, p2, p3))
     check_equidistant(c, (p1, p2, p3))
+
+
+@pytest.mark.parametrize('axis_order', ['easting northing', 'northing easting'])
+@pytest.mark.parametrize('reverse', [False, True])
+@pytest.mark.parametrize('check_convex', [False, True])
+def test_voronoi_aoi_orientation(axis_order, reverse, check_convex):
+    model = rq.Model(create_basics = True)
+    crs = rqc.Crs(model, axis_order = axis_order)
+    crs.create_xml()
+    aoi_xyz = np.array([(0.0, 0.0, 0.0), (0.0, 10.0, 0.0), (10.0, 10.0, 0.0), (10.0, 0.0, 0.0)])
+    if reverse:
+        aoi_xyz = np.flip(aoi_xyz, axis = 0)
+    aoi = rql.Polyline(model, set_coord = aoi_xyz, is_closed = True, set_crs = crs.uuid, title = 'aoi')
+    if check_convex:
+        assert aoi.is_convex()
+    p = np.array([(2.0, 2.0), (2.0, 8.0), (8.0, 8.0), (8.0, 2.0), (5.5, 5.0)])
+    t, b = tri.dt(p, return_hull = True)
+    c, v = tri.voronoi(p, t, b, aoi)
+    # each cell must hold its own seed point, and together they must fill the area of interest
+    total_area = 0.0
+    for p_i, nodes in enumerate(v):
+        cell = rql.Polyline(model, set_coord = c[nodes], is_closed = True, set_crs = crs.uuid, title = 'v cell')
+        assert cell.point_is_inside_xy(p[p_i])
+        total_area += cell.area()
+    assert maths.isclose(total_area, 100.0)
+    # the area of interest passed in must not change
+    assert_array_almost_equal(aoi.coordinates, aoi_xyz)
 
 
 def test_voronoi():
