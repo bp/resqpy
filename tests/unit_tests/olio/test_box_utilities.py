@@ -123,5 +123,5 @@ def test_valid_box_accepts_integer_widths_and_checks_bounds():
         box = np.array([[0, 1, 2], [3, 4, 5]], dtype = dtype)
         assert bx.valid_box(box, (4, 5, 6))
         assert not bx.valid_box(box, (4, 5, 5))
-    for dtype in (float, bool, object):
+    for dtype in (float, bool, object, 'timedelta64[D]'):
         assert not bx.valid_box(np.zeros((2, 3), dtype = dtype), (2, 3, 4))
