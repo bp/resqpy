@@ -145,7 +145,7 @@ def valid_box(box, host_extent):
        True if box is a valid box within a grid of shape host_extent, False otherwise
     """
 
-    if box.ndim != 2 or box.shape != (2, 3) or not np.issubdtype(box.dtype, np.integer):
+    if box.ndim != 2 or box.shape != (2, 3) or box.dtype.kind not in ('i', 'u'):
         return False
     if len(host_extent) != 3:
         return False
