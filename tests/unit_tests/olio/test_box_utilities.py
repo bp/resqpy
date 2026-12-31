@@ -116,3 +116,12 @@ def test_box_utilities():
     assert trimmed_mask.shape == (2, 2, 1)
     assert np.all(trimmed_mask)
     assert np.all(b567 == np.array([[2, 3, 6], [3, 4, 6]], dtype = int))
+
+
+def test_valid_box_accepts_integer_widths_and_checks_bounds():
+    for dtype in (np.int16, np.int32, np.int64, np.uint32):
+        box = np.array([[0, 1, 2], [3, 4, 5]], dtype = dtype)
+        assert bx.valid_box(box, (4, 5, 6))
+        assert not bx.valid_box(box, (4, 5, 5))
+    for dtype in (float, bool, object):
+        assert not bx.valid_box(np.zeros((2, 3), dtype = dtype), (2, 3, 4))
