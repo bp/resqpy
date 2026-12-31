@@ -87,17 +87,11 @@ def skip_comments(ascii_file, comment_char = '!', skip_c_space = True):
 def split_trailing_comment(line, comment_char = '!'):
     """Returns a pair of strings: (line stripped of trailing comment, trailing comment)."""
     # also removes trailing newline
-    comment = ''
-    local_line = line
-    while len(local_line) > 0 and local_line[-1] in ['\n', '\r']:
-        local_line = local_line[:-1]
-    try:
-        pling = local_line.index(comment_char)
-        if pling < len(local_line) - 2:
-            comment = local_line[pling + 1:]
-        return (local_line[:pling], comment)
-    except Exception:
+    local_line = line.rstrip('\r\n')
+    if not comment_char:
         return (local_line, '')
+    content, _, comment = local_line.partition(comment_char)
+    return (content, comment)
 
 
 def strip_trailing_comment(line, comment_char = '!'):
