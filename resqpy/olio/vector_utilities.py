@@ -98,13 +98,8 @@ def unit_vector_njit(v):  # pragma: no cover
 
 def unit_vectors(v):
     """Returns vectors with same direction as those in v but with unit length."""
-    scaling = np.sqrt(np.sum(v * v, axis = -1))
-    zero_mask = np.zeros(v.shape, dtype = bool)
-    zero_mask[np.where(scaling == 0.0), :] = True
-    restore = np.seterr(all = 'ignore')
-    result = np.where(zero_mask, 0.0, v / np.expand_dims(scaling, -1))
-    np.seterr(**restore)
-    return result
+    scaling = np.linalg.norm(v, axis = -1, keepdims = True)
+    return v / np.where(scaling == 0.0, 1.0, scaling)
 
 
 def nan_unit_vectors(v):

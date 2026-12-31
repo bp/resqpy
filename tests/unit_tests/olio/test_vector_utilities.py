@@ -613,3 +613,12 @@ def test_triangles_normal_vectors():
     assert_same_normal(nvs[0], (0.0, -one_over_root_two, one_over_root_two))
     assert_same_normal(nvs[1], (0.0, one_over_root_two, one_over_root_two))
     assert_same_normal(nvs[2], (-1.0, 0.0, 0.0))
+
+
+def test_unit_vectors_with_grid_of_directions():
+    grid = np.array([[[3., 4., 0.], [0., 0., 0.]], [[0., -2., 0.], [0., 0., 1.]]])
+    with np.errstate(all = 'raise'):
+        directions = vec.unit_vectors(grid)
+    expected = np.array([[[0.6, 0.8, 0.], [0., 0., 0.]], [[0., -1., 0.], [0., 0., 1.]]])
+    assert_array_almost_equal(directions, expected)
+    assert_array_almost_equal(vec.inclinations(grid), [[90., 90.], [90., 0.]])
