@@ -1471,29 +1471,24 @@ def nearest_point_projected(p, points, projection):
 def area_of_triangle(a, b, c):
     """Returns the area of the triangle defined by three vertices."""
 
-    # uses Heron's formula
-    la = naive_length(a - b)
-    lb = naive_length(b - c)
-    lc = naive_length(c - a)
-    s = 0.5 * (la + lb + lc)
-    return maths.sqrt(s * (s - la) * (s - lb) * (s - lc))
+    return _triangle_areas(np.asarray([a, b, c], dtype = float))
 
 
 def area_of_triangles(p, t, xy_projection = False):
     """Returns numpy array of areas of triangles, optionally when projected onto xy plane."""
 
-    # uses Heron's formula
-    pt = p[t]
-    if xy_projection:
-        la = naive_2d_lengths(pt[:, 0, :] - pt[:, 1, :])
-        lb = naive_2d_lengths(pt[:, 1, :] - pt[:, 2, :])
-        lc = naive_2d_lengths(pt[:, 2, :] - pt[:, 0, :])
-    else:
-        la = naive_lengths(pt[:, 0, :] - pt[:, 1, :])
-        lb = naive_lengths(pt[:, 1, :] - pt[:, 2, :])
-        lc = naive_lengths(pt[:, 2, :] - pt[:, 0, :])
-    s = 0.5 * (la + lb + lc)
-    return np.sqrt(s * (s - la) * (s - lb) * (s - lc))
+    return _triangle_areas(np.asarray(p[t], dtype = float), xy_projection)
+
+
+def _triangle_areas(pt, xy_projection = False):
+    # Half the parallelogram area avoids subtracting nearly equal side lengths
+    # in Heron's formula for thin triangles.
+    u = pt[..., 1, :] - pt[..., 0, :]
+    v = pt[..., 2, :] - pt[..., 0, :]
+    if xy_projection or pt.shape[-1] == 2:
+        return 0.5 * np.abs(u[..., 0] * v[..., 1] - u[..., 1] * v[..., 0])
+    # Squaring the cross product again can lose a representable area.
+    return 0.5 * np.hypot.reduce(np.cross(u, v), axis = -1)
 
 
 def clockwise_sorted_indices(p, b):
