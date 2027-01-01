@@ -20,12 +20,19 @@ from resqpy.olio.xml_namespaces import curly_namespace as ns
 class StratigraphicColumnRank(BaseResqpy):
     """Class for RESQML StratigraphicColumnRankInterpretation objects.
 
-    A list of stratigraphic unit interpretations, ordered from geologically oldest to youngest.
+    Unit indices follow the input list, starting at zero. No ages are inferred from the units.
+
+    RESQML 2.0.1 defines `age ordering <https://docs.energistics.org/RESQML/RESQML_TOPICS/RESQML-500-086-0-R-sv2010.html>`_
+    from youngest to oldest. The XML writer sets OrderingCriteria to age and writes the indices unchanged.
+
+    .. warning::
+
+       The current :meth:`set_contacts_from_horizons` helper assumes the older unit comes first in each pair.
+       Check the contact sides and any grid unit indices when exchanging a column with software that uses
+       increasing age.
     """
 
     resqml_type = 'StratigraphicColumnRankInterpretation'
-
-    # note: ordering of stratigraphic units and contacts is from geologically oldest to youngest
 
     def __init__(
             self,
@@ -50,7 +57,7 @@ class StratigraphicColumnRank(BaseResqpy):
            earth_model_feature_uuid (uuid.UUID, optional): the uuid of an existing organization feature of kind
               'earth model' which this stratigraphic column is for; ignored if uuid is not None
            strata_uuid_list (list of uuid.UUID, optional): a list of uuids of existing stratigraphic unit
-              interpretations, ordered from geologically oldest to youngest; ignored if uuid is not None
+              interpretations in index order, youngest first for RESQML age ordering; ignored if uuid is not None
            title (str, optional): the citation title (feature name) of the new interpretation;
               ignored if uuid is not None
            extra_metadata (dict, optional): extra metadata items for the new stratigraphic column rank interpretation
@@ -96,7 +103,7 @@ class StratigraphicColumnRank(BaseResqpy):
 
         arguments:
            strata_uuid_list (list of uuid.UUID): the uuids of the stratigraphic unit interpretations which constitute
-              this stratigraphic column, ordered from geologically oldest to youngest
+              this stratigraphic column in index order. For RESQML age ordering, put the youngest unit first
         """
 
         self.units = []
@@ -116,17 +123,21 @@ class StratigraphicColumnRank(BaseResqpy):
         """Sets the list of contacts from an ordered list of horizons, of length one less than the number of units.
 
         arguments:
-           horizon_uuids (list of uuid.UUID): list of horizon interpretation uuids, ordered from geologically oldest
-              to youngest, with one horizon for each neighbouring pair of stratigraphic units in this column
+           horizon_uuids (list of uuid.UUID): list of horizon interpretation uuids in unit-pair order.
+              Horizon 0 separates units 0 and 1, horizon 1 separates units 1 and 2, and so on
            older_contact_mode (str, optional): if present, the contact mode to set for the older unit for all of the
               contacts; must be in valid_contact_modes
            younger_contact_mode (str, optional): if present, the contact mode to set for the younger unit for all of
               the contacts; must be in valid_contact_modes
 
         notes:
-           units must be established and sorted before calling this method; any previous contacts are discarded;
-           if differing modes are required for the various contacts, leave the contact mode arguments as None,
-           then interate over the contacts setting each mode individually (after this method returns)
+           Set and sort the units first. This replaces all previous contacts. For each pair, the helper
+           assigns the older side and older_contact_mode to the first unit and the younger side and
+           younger_contact_mode to the second. With youngest-first units the side assignments are reversed
+           relative to the geology. Swapping the mode arguments alone does not change the sides.
+
+           To specify modes per contact, leave the mode arguments as None and set the modes individually
+           after this method returns.
         """
 
         # this method uses older unit as subject, younger as direct object
