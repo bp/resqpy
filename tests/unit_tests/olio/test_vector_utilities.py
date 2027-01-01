@@ -613,3 +613,12 @@ def test_triangles_normal_vectors():
     assert_same_normal(nvs[0], (0.0, -one_over_root_two, one_over_root_two))
     assert_same_normal(nvs[1], (0.0, one_over_root_two, one_over_root_two))
     assert_same_normal(nvs[2], (-1.0, 0.0, 0.0))
+
+
+def test_thin_triangle_areas():
+    p = np.array([[0., 0., 0.], [2., 0., 0.], [1., 3.e-10, 4.e-10]])
+    t = np.array([[0, 1, 2], [2, 1, 0], [0, 1, 1]])
+    assert maths.isclose(vec.area_of_triangle(*p), 5.e-10)
+    np.testing.assert_allclose(vec.area_of_triangles(p, t), [5.e-10, 5.e-10, 0.])
+    np.testing.assert_allclose(vec.area_of_triangles(p, t, xy_projection = True), [3.e-10, 3.e-10, 0.])
+    assert maths.isclose(vec.area_of_triangle(*p[:, :2]), 3.e-10)
