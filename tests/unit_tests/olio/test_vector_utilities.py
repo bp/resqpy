@@ -622,3 +622,12 @@ def test_thin_triangle_areas():
     np.testing.assert_allclose(vec.area_of_triangles(p, t), [5.e-10, 5.e-10, 0.])
     np.testing.assert_allclose(vec.area_of_triangles(p, t, xy_projection = True), [3.e-10, 3.e-10, 0.])
     assert maths.isclose(vec.area_of_triangle(*p[:, :2]), 3.e-10)
+
+
+def test_triangle_areas_across_scales():
+    p = np.array([[0., 0., 0.], [2., 0., 0.], [1., 3., 4.]])
+    t = np.array([[0, 1, 2], [2, 1, 0]])
+    for scale in (1.e-100, 1.e100):
+        expected = 5. * scale * scale
+        assert maths.isclose(vec.area_of_triangle(*(scale * p)), expected)
+        np.testing.assert_allclose(vec.area_of_triangles(scale * p, t), expected, atol = 0.)

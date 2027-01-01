@@ -1487,7 +1487,8 @@ def _triangle_areas(pt, xy_projection = False):
     v = pt[..., 2, :] - pt[..., 0, :]
     if xy_projection or pt.shape[-1] == 2:
         return 0.5 * np.abs(u[..., 0] * v[..., 1] - u[..., 1] * v[..., 0])
-    return 0.5 * naive_lengths(np.cross(u, v))
+    # Squaring the cross product again can lose a representable area.
+    return 0.5 * np.hypot.reduce(np.cross(u, v), axis = -1)
 
 
 def clockwise_sorted_indices(p, b):
